@@ -1,5 +1,35 @@
 const fs = require('node:fs')
 const path = require('node:path')
+const { execFileSync } = require('node:child_process')
+
+function resolveBuildCommit() {
+  const providerCommit = [
+    process.env.NEXT_PUBLIC_BUILD_COMMIT,
+    process.env.VERCEL_GIT_COMMIT_SHA,
+    process.env.CF_PAGES_COMMIT_SHA,
+    process.env.GITHUB_SHA
+  ]
+    .map(value => String(value || '').trim())
+    .find(Boolean)
+
+  if (providerCommit) {
+    return providerCommit.slice(0, 7)
+  }
+
+  try {
+    return execFileSync('git', ['rev-parse', '--short=7', 'HEAD'], {
+      cwd: __dirname,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore']
+    }).trim()
+  } catch {
+    return ''
+  }
+}
+
+const buildCommit = resolveBuildCommit()
+process.env.NEXT_PUBLIC_BUILD_COMMIT = buildCommit
+
 const BLOG = require('./blog.config')
 const { extractLangPrefix } = require('./lib/utils/pageId')
 const { isExport } = require('./lib/utils/buildMode')
@@ -491,6 +521,9 @@ const nextConfig = {
   publicRuntimeConfig: {
     // 这里的配置既可以服务端获取到，也可以在浏览器端获取到
     THEMES: themes
+  },
+  env: {
+    NEXT_PUBLIC_BUILD_COMMIT: buildCommit
   }
 }
 

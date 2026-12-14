@@ -5,6 +5,7 @@ import { siteConfig } from '@/lib/config'
  * @returns
  */
 export default function PoweredBy(props) {
+  const buildCommit = process.env.NEXT_PUBLIC_BUILD_COMMIT || ''
   return (
     <div className={`inline text-sm font-serif ${props.className || ''}`}>
       <span className='mr-1'>Powered by</span>
@@ -14,6 +15,13 @@ export default function PoweredBy(props) {
         NotionNext {siteConfig('VERSION')}
       </a>
       .
+      {buildCommit && (
+        <span
+          className='ml-1 font-mono text-xs opacity-80'
+          title={`部署提交：${buildCommit}`}>
+          -{buildCommit}
+        </span>
+      )}
     </div>
   )
 }
