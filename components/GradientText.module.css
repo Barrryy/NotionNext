@@ -1,0 +1,59 @@
+.gradient-text {
+  position: relative;
+  display: inline-block;
+  isolation: isolate;
+  line-height: inherit;
+  vertical-align: baseline;
+  transform: scale(var(--gradient-text-scale, 1));
+  transform-origin: left center;
+}
+
+.content,
+.glow {
+  display: inline-block;
+  background-image: var(--gradient-text-image);
+  background-repeat: repeat-x;
+  background-size: 400% 100%;
+  background-position: 0% 50%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  animation: gradient-text-flow var(--gradient-text-speed, 8s) linear infinite;
+  will-change: background-position;
+}
+
+.content {
+  position: relative;
+  z-index: 1;
+}
+
+.glow {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  user-select: none;
+  filter: blur(calc(var(--gradient-text-glow, 0) * 10px))
+    saturate(calc(1 + var(--gradient-text-glow, 0) * 0.35));
+  opacity: calc(var(--gradient-text-glow, 0) * 0.85);
+  transform: translateZ(0);
+}
+
+@keyframes gradient-text-flow {
+  from {
+    background-position: 0% 50%;
+  }
+
+  to {
+    background-position: 33.3333% 50%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .content,
+  .glow {
+    animation: none;
+    background-position: 0% 50%;
+  }
+}

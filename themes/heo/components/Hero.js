@@ -1,12 +1,20 @@
 // import Image from 'next/image'
-import { ArrowPath, ArrowSmallRight, PlusSmall } from '@/components/HeroIcons'
+import { ArrowSmallRight, PlusSmall } from '@/components/HeroIcons'
+import BlurText from '@/components/BlurText'
+import FallingText from '@/components/FallingText'
 import LazyImage from '@/components/LazyImage'
+import FoldText from '@/components/FoldText'
+import ParticleText from '@/components/ParticleText'
+import SplitText from '@/components/SplitText'
+import StrokeText from '@/components/StrokeText'
+import TextType from '@/components/TextType'
 import { siteConfig } from '@/lib/config'
 import { useGlobal } from '@/lib/global'
 import SmartLink from '@/components/SmartLink'
 import { useRouter } from 'next/router'
 import { useEffect, useImperativeHandle, useRef, useState } from 'react'
 import CONFIG from '../config'
+import FunFactBeamButton from './FunFactBeamButton'
 
 /**
  * 顶部英雄区
@@ -354,16 +362,271 @@ function normalizeHeroQuotes(value) {
  * 每日一句 + Steam 状态，保留推荐文章遮罩入口
  * @returns
  */
-// 每日一句可随机切换的入场动画
-const QUOTE_ANIMS = ['flip', 'glitch', 'slide', 'zoom']
+const PARTICLE_QUOTE_MAX_CHARS = 10
+
+function countQuoteChars(value) {
+  return Array.from(String(value)).length
+}
+
+function pickRandomQuoteIndex(
+  sentences,
+  previousIndex = -1,
+  maxChars = null
+) {
+  if (!sentences.length) {
+    return -1
+  }
+
+  const limited = Number.isFinite(maxChars)
+  const eligible = sentences
+    .map((text, index) => ({
+      index,
+      count: countQuoteChars(text)
+    }))
+    .filter(item => !limited || item.count <= maxChars)
+    .map(item => item.index)
+  const pool = eligible.length
+    ? eligible
+    : sentences.map((_, index) => index)
+  const candidates =
+    pool.length > 1
+      ? pool.filter(index => index !== previousIndex)
+      : pool
+  return candidates[Math.floor(Math.random() * candidates.length)]
+}
+
+const FUN_FACT_PARTICLE_PRESETS = {
+  Ember1: {
+    intro: 'gather',
+    highlightColor: '#ff5a36',
+    trigger: 'mount',
+    clickBurst: true,
+    burstStrength: 0.8,
+    pointerRepel: 30,
+    idleDrift: 0.3,
+    repelRadius: 50,
+    shape: 'circle'
+  },
+  Rain1: {
+    intro: 'rain',
+    exitMode: 'fall',
+    exitDuration: 900,
+    exitStagger: 140,
+    highlightColor: '#ff5a36',
+    trigger: 'mount',
+    clickBurst: true,
+    burstStrength: 0.8,
+    pointerRepel: 30,
+    idleDrift: 0.3,
+    repelRadius: 50,
+    shape: 'square'
+  },
+  Scan1: {
+    intro: 'scan',
+    exitMode: 'reverse-scan',
+    exitDuration: 720,
+    highlightColor: '#ff5a36',
+    trigger: 'mount',
+    clickBurst: true,
+    burstStrength: 0.8,
+    pointerRepel: 30,
+    idleDrift: 0.3,
+    repelRadius: 50,
+    shape: 'circle'
+  }
+}
+
+const FUN_FACT_STROKE_TEXT_PRESETS = {
+  draw1: {
+    strokeColor: '#ef8013',
+    fillColor: '#FFEEDD',
+    fillDelay: 0,
+    trigger: 'mount',
+    strokeWidth: 1.4
+  },
+  dotted1: {
+    strokeColor: '#ef8013',
+    strokeStyle: 'dotted',
+    dashLength: 2.5,
+    wipeFrom: 'bottom',
+    fillColor: '#FFEEDD',
+    trigger: 'mount',
+    strokeWidth: 1.4,
+    fillDelay: 0
+  }
+}
+
+const FUN_FACT_FOLD_TEXT_PRESETS = {
+  Paper1: {
+    foldStyle: 'paper',
+    trigger: 'mount',
+    hoverRefold: true
+  },
+  Flip1: {
+    foldStyle: 'flip',
+    trigger: 'mount',
+    hoverRefold: true
+  }
+}
+
+const FUN_FACT_SPLIT_TEXT_PRESETS = {
+  rise: {
+    effect: 'rise',
+    hoverEffect: 'lift'
+  },
+  flip: {
+    effect: 'flip',
+    hoverEffect: 'lift'
+  },
+  blur: {
+    effect: 'blur',
+    hoverEffect: 'lift'
+  },
+  wave: {
+    effect: 'wave',
+    hoverEffect: 'lift'
+  }
+}
+
+const FUN_FACT_BLUR_TEXT_PRESETS = {
+  Focus: {
+    effect: 'focus',
+    animateBy: 'chars',
+    delay: 35,
+    focusOnHover: true
+  }
+}
+
+const TEXT_TYPE_BASE = {
+  cursorColor: 'currentColor',
+  prefixColor: 'currentColor',
+  typingSpeed: 75,
+  deletingSpeed: 50,
+  pauseDuration: 1500,
+  mistakes: 0,
+  typeEffect: 'none',
+  cursorBlinkDuration: 0.5,
+  cursorGlide: true,
+  cursorStyle: 'underscore',
+  cursorCharacter: '_',
+  deleteMode: 'backspace',
+  showCursor: true,
+  prefix: ''
+}
+
+const FUN_FACT_TEXT_TYPE_PRESETS = {
+  Classic: {
+    ...TEXT_TYPE_BASE
+  },
+  Human: {
+    ...TEXT_TYPE_BASE,
+    cursorStyle: 'bar',
+    typeEffect: 'fade',
+    mistakes: 0.55,
+    deletingSpeed: 35,
+    pauseDuration: 2200,
+    cursorBlinkDuration: 0.55,
+    variableSpeed: { min: 40, max: 170 }
+  },
+  Editor: {
+    ...TEXT_TYPE_BASE,
+    cursorStyle: 'block',
+    typeEffect: 'blur',
+    deleteMode: 'select',
+    typingSpeed: 55,
+    deletingSpeed: 22,
+    pauseDuration: 2000,
+    cursorBlinkDuration: 0.6
+  },
+  ClassicSelect: {
+    ...TEXT_TYPE_BASE,
+    deleteMode: 'select'
+  },
+  HumanSelect: {
+    ...TEXT_TYPE_BASE,
+    cursorStyle: 'bar',
+    typeEffect: 'fade',
+    mistakes: 0.55,
+    deletingSpeed: 35,
+    pauseDuration: 2200,
+    cursorBlinkDuration: 0.55,
+    variableSpeed: { min: 40, max: 170 },
+    deleteMode: 'select'
+  }
+}
+
+const FALLING_TEXT_BASE = {
+  trigger: 'hover',
+  variant: 'text',
+  split: 'words',
+  order: 'random',
+  gravity: 1,
+  bounciness: 0.2,
+  scatter: 0.5,
+  stagger: 0.03,
+  cursorPush: 0.5,
+  mouseConstraintStiffness: 0.2,
+  restoreDelay: 2,
+  draggable: true,
+  wireframes: false,
+  accentColor: '#5b8cff'
+}
+
+const FUN_FACT_FALLING_TEXT_PRESETS = {
+  Classic: {
+    ...FALLING_TEXT_BASE
+  },
+  Domino: {
+    ...FALLING_TEXT_BASE,
+    order: 'sequence',
+    stagger: 0.12,
+    scatter: 0.2,
+    bounciness: 0.1
+  },
+  Bouncy: {
+    ...FALLING_TEXT_BASE,
+    bounciness: 0.7,
+    scatter: 1,
+    gravity: 1.3,
+    cursorPush: 1
+  }
+}
+
+const FUN_FACT_EFFECT_OPTIONS = [
+  { type: 'particle-text', presets: FUN_FACT_PARTICLE_PRESETS },
+  { type: 'stroke-text', presets: FUN_FACT_STROKE_TEXT_PRESETS },
+  { type: 'fold-text', presets: FUN_FACT_FOLD_TEXT_PRESETS },
+  { type: 'split-text', presets: FUN_FACT_SPLIT_TEXT_PRESETS },
+  { type: 'blur-text', presets: FUN_FACT_BLUR_TEXT_PRESETS },
+  { type: 'text-type', presets: FUN_FACT_TEXT_TYPE_PRESETS },
+  { type: 'falling-text', presets: FUN_FACT_FALLING_TEXT_PRESETS }
+].flatMap(group =>
+  Object.keys(group.presets).map(preset => ({
+    type: group.type,
+    preset
+  }))
+)
+
+const getFunFactQuoteMaxChars = effect =>
+  effect.type === 'particle-text' ? PARTICLE_QUOTE_MAX_CHARS : null
+
+function pickRandomFunFactEffect() {
+  return FUN_FACT_EFFECT_OPTIONS[
+    Math.floor(Math.random() * FUN_FACT_EFFECT_OPTIONS.length)
+  ]
+}
 
 function TodayCard({ cRef }) {
+  const cardBodyRef = useRef(null)
   const steamProfileUrl = siteConfig('HEO_STEAM_PROFILE_URL', null, CONFIG)
   const { locale } = useGlobal()
   // 获取遮罩控制配置
   const coverEnable = siteConfig('HEO_HERO_RECOMMEND_COVER_ENABLE', true, CONFIG)
   // 卡牌是否盖住下层，如果配置为false则默认不盖住
   const [isCoverUp, setIsCoverUp] = useState(coverEnable)
+  const [activeEffect, setActiveEffect] = useState(() =>
+    pickRandomFunFactEffect()
+  )
 
   // 每日一句
   const quoteList = normalizeHeroQuotes(
@@ -373,26 +636,15 @@ function TodayCard({ cRef }) {
   const sentences =
     quoteList.length > 0 ? quoteList : fallbackQuote ? [fallbackQuote] : []
   const [quoteIndex, setQuoteIndex] = useState(() =>
-    sentences.length > 0 ? Math.floor(Math.random() * sentences.length) : -1
+    pickRandomQuoteIndex(
+      sentences,
+      -1,
+      getFunFactQuoteMaxChars(activeEffect)
+    )
   )
-  // 每日一句切换：5 秒冷却 + 随机入场动画
+  const [effectPhase, setEffectPhase] = useState('enter')
+  // 每日一句切换：8 秒冷却
   const [cooldown, setCooldown] = useState(0)
-  const [quotePhase, setQuotePhase] = useState('idle')
-  const [quoteAnim, setQuoteAnim] = useState(() =>
-    QUOTE_ANIMS[Math.floor(Math.random() * QUOTE_ANIMS.length)]
-  )
-  const prevAnimRef = useRef(null)
-  const quoteTimeoutRef = useRef(null)
-
-  /**
-   * 随机挑选一种入场动画，避免连续两次相同
-   */
-  function pickRandomAnim() {
-    const candidates = QUOTE_ANIMS.filter(a => a !== prevAnimRef.current)
-    const anim = candidates[Math.floor(Math.random() * candidates.length)]
-    prevAnimRef.current = anim
-    return anim
-  }
 
   /**
    * 冷却倒计时：每秒减 1
@@ -404,13 +656,6 @@ function TodayCard({ cRef }) {
     const timer = setTimeout(() => setCooldown(c => Math.max(0, c - 1)), 1000)
     return () => clearTimeout(timer)
   }, [cooldown])
-
-  /**
-   * 组件卸载时清理切换动画定时器
-   */
-  useEffect(() => {
-    return () => clearTimeout(quoteTimeoutRef.current)
-  }, [])
 
   // Steam 状态：是否显示加载占位，用公开的 SteamID 判断；API Key 只在服务端环境变量里
   const steamConfigured = Boolean(siteConfig('HEO_STEAM_ID', null, CONFIG))
@@ -440,26 +685,38 @@ function TodayCard({ cRef }) {
   }
 
   /**
-   * 随机切换下一句：带 5 秒冷却与随机入场动画
+   * 随机切换下一句：带 8 秒冷却
    * @param {*} e
    */
   function handleNextQuote(e) {
     e.stopPropagation()
-    if (sentences.length < 2 || cooldown > 0 || quotePhase === 'leave') {
+    if (
+      sentences.length < 2 ||
+      cooldown > 0 ||
+      effectPhase === 'exit'
+    ) {
       return
     }
-    setCooldown(5)
-    // 先快速淡出，再切换内容并按随机动画入场
-    setQuoteAnim(pickRandomAnim())
-    setQuotePhase('leave')
-    quoteTimeoutRef.current = setTimeout(() => {
-      let next = quoteIndex
-      while (next === quoteIndex) {
-        next = Math.floor(Math.random() * sentences.length)
-      }
+    setCooldown(8)
+    setEffectPhase('exit')
+  }
+
+  function handleEffectPhaseComplete(phase) {
+    if (phase === 'enter') {
+      setEffectPhase('hold')
+      return
+    }
+    if (phase === 'exit') {
+      const nextEffect = pickRandomFunFactEffect()
+      const next = pickRandomQuoteIndex(
+        sentences,
+        quoteIndex,
+        getFunFactQuoteMaxChars(nextEffect)
+      )
+      setActiveEffect(nextEffect)
       setQuoteIndex(next)
-      setQuotePhase('enter')
-    }, 200)
+      setEffectPhase('enter')
+    }
   }
 
   /**
@@ -491,13 +748,6 @@ function TodayCard({ cRef }) {
   }
 
   const currentQuote = sentences[quoteIndex] || ''
-  // 根据切换阶段生成动画 class
-  const quoteAnimClass =
-    quotePhase === 'leave'
-      ? 'quote-switch-leave'
-      : quotePhase === 'enter'
-        ? `quote-switch-enter quote-switch-enter-${quoteAnim}`
-        : ''
   const player = steam?.player
   const showSteamLoading = steamConfigured && !steam && !steamError
 
@@ -528,6 +778,7 @@ function TodayCard({ cRef }) {
         isCoverUp ? ' ' : 'pointer-events-none'
       } overflow-hidden absolute flex flex-1 flex-col h-full top-0 w-full`}>
       <div
+        ref={cardBodyRef}
         id='card-body'
         className={`${
           isCoverUp
@@ -549,50 +800,140 @@ function TodayCard({ cRef }) {
           <div className='relative z-10 flex flex-col flex-1 p-5 pb-2 gap-3 min-h-0 text-white'>
             <div className='flex items-center justify-between gap-2'>
               {sentences.length > 1 && (
-                <button
-                  type='button'
+                <FunFactBeamButton
+                  cooldown={cooldown}
+                  boundsRef={cardBodyRef}
                   onClick={handleNextQuote}
-                  disabled={cooldown > 0}
-                  className={`group flex items-center gap-1.5 px-3 h-9 rounded-full border border-white/40 text-sm whitespace-nowrap transition-all ${
-                    cooldown > 0
-                      ? 'opacity-60 cursor-not-allowed'
-                      : 'hover:bg-white/10'
-                  }`}>
-                  <ArrowPath
-                    className={`w-4 h-4 transition-all duration-500 ${
-                      cooldown > 0 ? 'animate-spin' : 'group-hover:rotate-180'
-                    }`}
-                  />
-                  <span className='select-none'>换一个</span>
-                  {cooldown > 0 && (
-                    <span className='w-6 h-6 flex items-center justify-center rounded-full bg-white/25 text-xs tabular-nums'>
-                      {cooldown}
-                    </span>
-                  )}
-                </button>
+                />
               )}
               <button
                 type='button'
                 onClick={handleClickShowMore}
-                className='group flex items-center gap-1.5 px-3 h-9 rounded-full border border-white/40 text-sm hover:bg-white/10 transition-colors whitespace-nowrap'>
+                className='funfact-access-btn group'>
                 <PlusSmall className='group-hover:rotate-180 duration-500 transition-all w-4 h-4' />
                 <span className='select-none'>{locale.COMMON.RECOMMEND_POSTS}</span>
               </button>
             </div>
-            <div className='flex-1 flex items-center min-h-0'>
-              <div className='min-w-0'>
-                <div className='text-xs font-light mb-2 text-white/70'>
-                  {siteConfig('HEO_HERO_TITLE_4', null, CONFIG)}
-                </div>
-                <div
-                  aria-live='polite'
-                  className={`quote-switch relative overflow-hidden text-xl xl:text-2xl font-bold leading-snug line-clamp-3 ${
-                    quoteAnimClass
-                  }`}>
-                  {currentQuote}
-                  <span className='quote-burst' aria-hidden='true' />
-                  <span className='quote-streak' aria-hidden='true' />
-                </div>
+            <div className='flex-1 flex flex-col min-h-0 w-full'>
+              <div className='text-xs font-light mb-2 text-white/70'>
+                {siteConfig('HEO_HERO_TITLE_4', null, CONFIG)}
+              </div>
+              <div
+                key={`${activeEffect.type}:${activeEffect.preset}`}
+                aria-live='polite'
+                className='flex-1 min-h-0 w-full'>
+                {activeEffect.type === 'particle-text' ? (
+                  <ParticleText
+                    text={currentQuote}
+                    phase={effectPhase}
+                    onPhaseComplete={handleEffectPhaseComplete}
+                    particleSize={2}
+                    density={3}
+                    highlightMode='motion'
+                    scatter={180}
+                    gatherDuration={1600}
+                    stagger={420}
+                    exitDuration={480}
+                    exitStagger={80}
+                    fontSize='clamp(2.5rem, 5.2vw, 4.75rem)'
+                    maxLines={3}
+                    lineHeight={1.12}
+                    fontWeight={700}
+                    glow={true}
+                    style={{ minHeight: 0 }}
+                    {...FUN_FACT_PARTICLE_PRESETS[
+                      activeEffect.preset
+                    ]}
+                  />
+                ) : activeEffect.type === 'stroke-text' ? (
+                  <StrokeText
+                    text={currentQuote}
+                    phase={effectPhase}
+                    onPhaseComplete={handleEffectPhaseComplete}
+                    fontSize='clamp(1.5rem, 2.5vw, 1.875rem)'
+                    maxLines={3}
+                    lineHeight={1.35}
+                    fontWeight={700}
+                    letterSpacing={0}
+                    drawDuration={1.6}
+                    fillDelay={0.2}
+                    stagger={0.05}
+                    fillMode='wipe'
+                    wipeFrom='left'
+                    exitDuration={0.62}
+                    align='left'
+                    {...FUN_FACT_STROKE_TEXT_PRESETS[
+                      activeEffect.preset
+                    ]}
+                  />
+                ) : activeEffect.type === 'fold-text' ? (
+                  <FoldText
+                    text={currentQuote}
+                    phase={effectPhase}
+                    onPhaseComplete={handleEffectPhaseComplete}
+                    fontSize='clamp(1.5rem, 2.5vw, 1.875rem)'
+                    fontWeight={700}
+                    color='currentColor'
+                    exitDuration={0.55}
+                    {...FUN_FACT_FOLD_TEXT_PRESETS[
+                      activeEffect.preset
+                    ]}
+                  />
+                ) : activeEffect.type === 'split-text' ? (
+                  <SplitText
+                    text={currentQuote}
+                    phase={effectPhase}
+                    onPhaseComplete={handleEffectPhaseComplete}
+                    fontSize='clamp(1.5rem, 2.5vw, 1.875rem)'
+                    fontWeight={700}
+                    textAlign='left'
+                    delay={50}
+                    duration={1.25}
+                    splitType='chars'
+                    mask={false}
+                    tag='span'
+                    {...FUN_FACT_SPLIT_TEXT_PRESETS[
+                      activeEffect.preset
+                    ]}
+                  />
+                ) : activeEffect.type === 'blur-text' ? (
+                  <BlurText
+                    text={currentQuote}
+                    phase={effectPhase}
+                    onPhaseComplete={handleEffectPhaseComplete}
+                    fontSize='clamp(1.5rem, 2.5vw, 1.875rem)'
+                    fontWeight={700}
+                    lineHeight={1.3}
+                    {...FUN_FACT_BLUR_TEXT_PRESETS[
+                      activeEffect.preset
+                    ]}
+                  />
+                ) : activeEffect.type === 'text-type' ? (
+                  <TextType
+                    text={currentQuote}
+                    phase={effectPhase}
+                    onPhaseComplete={handleEffectPhaseComplete}
+                    fontSize='clamp(1.5rem, 2.5vw, 1.875rem)'
+                    fontWeight={700}
+                    lineHeight={1.3}
+                    textAlign='left'
+                    {...FUN_FACT_TEXT_TYPE_PRESETS[
+                      activeEffect.preset
+                    ]}
+                  />
+                ) : activeEffect.type === 'falling-text' ? (
+                  <FallingText
+                    text={currentQuote}
+                    phase={effectPhase}
+                    onPhaseComplete={handleEffectPhaseComplete}
+                    fontSize='clamp(1.5rem, 2.5vw, 1.875rem)'
+                    fontWeight={700}
+                    color='currentColor'
+                    {...FUN_FACT_FALLING_TEXT_PRESETS[
+                      activeEffect.preset
+                    ]}
+                  />
+                ) : null}
               </div>
             </div>
           </div>
@@ -629,196 +970,6 @@ function TodayCard({ cRef }) {
             )}
           </div>
       </div>
-      <style>{`
-        .quote-switch {
-          transform-origin: 50% 50%;
-        }
-        .quote-switch-leave {
-          animation: quoteLeave 0.2s ease-in both;
-        }
-        .quote-switch-enter {
-          animation: quoteEnterFlip 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
-        }
-        .quote-switch-enter-glitch {
-          animation-name: quoteEnterGlitch;
-        }
-        .quote-switch-enter-slide {
-          animation-name: quoteEnterSlide;
-        }
-        .quote-switch-enter-zoom {
-          animation-name: quoteEnterZoom;
-        }
-        .quote-burst {
-          position: absolute;
-          inset: -50% -20%;
-          background: radial-gradient(
-            ellipse at center,
-            rgba(255, 255, 255, 0.28) 0%,
-            rgba(124, 231, 255, 0.16) 35%,
-            transparent 70%
-          );
-          opacity: 0;
-          pointer-events: none;
-        }
-        .quote-switch-enter .quote-burst {
-          animation: quoteBurst 0.55s ease-out both;
-        }
-        .quote-streak {
-          position: absolute;
-          top: 0;
-          bottom: 0;
-          left: 0;
-          width: 45%;
-          background: linear-gradient(
-            105deg,
-            transparent 0%,
-            rgba(255, 255, 255, 0.5) 45%,
-            rgba(124, 231, 255, 0.55) 55%,
-            transparent 100%
-          );
-          transform: translateX(-160%);
-          opacity: 0;
-          pointer-events: none;
-        }
-        .quote-switch-enter .quote-streak {
-          animation: quoteStreak 0.65s 0.15s ease-in-out both;
-        }
-        @keyframes quoteLeave {
-          to {
-            opacity: 0;
-            transform: translateX(-14px) scale(0.9);
-            filter: blur(5px);
-          }
-        }
-        @keyframes quoteEnterFlip {
-          0% {
-            opacity: 0;
-            transform: perspective(800px) rotateY(-80deg) scale(0.75);
-            filter: blur(6px);
-          }
-          55% {
-            opacity: 1;
-            transform: perspective(800px) rotateY(8deg) scale(1.04);
-            filter: blur(0);
-          }
-          75% {
-            transform: perspective(800px) rotateY(-3deg) scale(0.99);
-          }
-          100% {
-            opacity: 1;
-            transform: perspective(800px) rotateY(0deg) scale(1);
-            filter: blur(0);
-          }
-        }
-        @keyframes quoteEnterGlitch {
-          0% {
-            opacity: 0;
-            transform: translateX(48px) scale(0.7) skewX(-10deg);
-            filter: blur(8px);
-            text-shadow: 6px 0 rgba(255, 0, 80, 0.9),
-              -6px 0 rgba(0, 229, 255, 0.9);
-          }
-          30% {
-            opacity: 1;
-            transform: translateX(-14px) scale(1.06) skewX(7deg);
-            filter: blur(0);
-          }
-          45% {
-            transform: translateX(9px) skewX(-5deg);
-            text-shadow: -4px 0 rgba(255, 0, 80, 0.7),
-              4px 0 rgba(0, 229, 255, 0.7);
-          }
-          60% {
-            transform: translateX(-5px) skewX(3deg);
-          }
-          75% {
-            transform: translateX(2px) scale(1.02) skewX(-1deg);
-            text-shadow: 0 0 10px rgba(255, 255, 255, 0.5);
-          }
-          100% {
-            opacity: 1;
-            transform: translateX(0) scale(1) skewX(0);
-            filter: blur(0);
-            text-shadow: none;
-          }
-        }
-        @keyframes quoteEnterSlide {
-          0% {
-            opacity: 0;
-            transform: translateX(70px) skewX(-14deg);
-            filter: blur(4px);
-          }
-          55% {
-            opacity: 1;
-            transform: translateX(-10px) skewX(4deg);
-            filter: blur(0);
-          }
-          75% {
-            transform: translateX(3px) skewX(-1deg);
-          }
-          100% {
-            opacity: 1;
-            transform: translateX(0) skewX(0);
-            filter: blur(0);
-          }
-        }
-        @keyframes quoteEnterZoom {
-          0% {
-            opacity: 0;
-            transform: scale(0.4);
-            filter: blur(12px);
-          }
-          55% {
-            opacity: 1;
-            transform: scale(1.08);
-            filter: blur(0);
-          }
-          75% {
-            transform: scale(0.98);
-          }
-          100% {
-            opacity: 1;
-            transform: scale(1);
-            filter: blur(0);
-          }
-        }
-        @keyframes quoteBurst {
-          0% {
-            opacity: 0;
-            transform: scale(0.25);
-          }
-          25% {
-            opacity: 1;
-          }
-          100% {
-            opacity: 0;
-            transform: scale(1.7);
-          }
-        }
-        @keyframes quoteStreak {
-          0% {
-            transform: translateX(-160%);
-            opacity: 1;
-          }
-          100% {
-            transform: translateX(320%);
-            opacity: 0;
-          }
-        }
-        @media (prefers-reduced-motion: reduce) {
-          .quote-switch-leave,
-          .quote-switch-enter,
-          .quote-switch-enter-glitch,
-          .quote-switch-enter-slide,
-          .quote-switch-enter-zoom {
-            animation: none;
-          }
-          .quote-burst,
-          .quote-streak {
-            display: none;
-          }
-        }
-      `}</style>
     </div>
   )
 }

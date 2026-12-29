@@ -1,7 +1,11 @@
 import { Home } from '@/components/HeroIcons'
+import GradientText from '@/components/GradientText'
 import LazyImage from '@/components/LazyImage'
 import { siteConfig } from '@/lib/config'
 import SmartLink from '@/components/SmartLink'
+
+const LOGO_GRADIENT_COLORS = ['#FF8A3D', '#C084FC']
+const LOGO_GRADIENT_WEIGHTS = [2, 1]
 
 const Logo = props => {
   const { siteInfo } = props
@@ -17,7 +21,16 @@ const Logo = props => {
         />
         <div id='logo-text' className='group rounded-2xl flex-none relative'>
           <div className='logo group-hover:opacity-0 opacity-100 visible group-hover:invisible text-lg my-auto rounded dark:border-white duration-200'>
-            {siteConfig('TITLE')}
+            <GradientText
+              colors={LOGO_GRADIENT_COLORS}
+              colorWeights={LOGO_GRADIENT_WEIGHTS}
+              animationSpeed={16}
+              variant='flow'
+              glow={0.6}
+              scale={1.15}
+            >
+              {siteConfig('TITLE')}
+            </GradientText>
           </div>
           <div className='flex justify-center rounded-2xl group-hover:bg-[var(--heo-color-primary)] w-full group-hover:opacity-100 opacity-0 invisible group-hover:visible absolute top-0 py-1 duration-200'>
             <Home className={'w-6 h-6 stroke-white stroke-2 '} />
