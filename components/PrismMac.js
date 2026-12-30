@@ -515,7 +515,7 @@ export const renderCollapseCode = (codeCollapse, codeCollapseExpandDefault) => {
     return
   }
 
-  const COLLAPSE_MIN_LINES = Number(siteConfig('CODE_COLLAPSE_MIN_LINES', 20))
+  const COLLAPSE_MIN_LINES = Number(siteConfig('CODE_COLLAPSE_MIN_LINES', 1))
   const codeBlocks = document.querySelectorAll('.code-toolbar')
 
   for (const codeBlock of codeBlocks) {
